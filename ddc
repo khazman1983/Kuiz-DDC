@@ -1,0 +1,847 @@
+<!doctype html>
+<html lang="ms" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kuiz Sistem Pengelasan Dewey</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+    body {
+      box-sizing: border-box;
+      font-family: 'Nunito', sans-serif;
+    }
+    
+    .quiz-card {
+      animation: slideIn 0.4s ease-out;
+    }
+    
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    
+    .btn-option {
+      transition: all 0.2s ease;
+    }
+    
+    .btn-option:hover {
+      transform: translateX(8px);
+    }
+    
+    .correct {
+      animation: correctPulse 0.5s ease;
+    }
+    
+    @keyframes correctPulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.02); }
+      100% { transform: scale(1); }
+    }
+    
+    .progress-bar {
+      transition: width 0.3s ease;
+    }
+    
+    .level-badge {
+      font-size: 0.65rem;
+      padding: 2px 8px;
+    }
+    
+    .score-card {
+      animation: fadeIn 0.5s ease;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+ </head>
+ <body class="h-full bg-gradient-to-br from-indigo-900 via-purple-900 to-indigo-800 text-white overflow-auto">
+  <div id="app" class="w-full h-full"></div>
+  <script>
+    // Default configuration
+    const defaultConfig = {
+      quiz_title: "Kuiz Sistem Pengelasan Perpuluhan Dewey",
+      welcome_message: "Uji pengetahuan anda tentang DDC!",
+      background_color: "#312e81",
+      surface_color: "#4338ca",
+      text_color: "#ffffff",
+      primary_action: "#10b981",
+      secondary_action: "#8b5cf6",
+      font_family: "Nunito",
+      font_size: 16
+    };
+
+    let config = { ...defaultConfig };
+    let currentView = 'login';
+    let studentName = '';
+    let currentQuestion = 0;
+    let score = 0;
+    let answers = [];
+    let allResults = [];
+
+    // Questions database with difficulty levels
+    const questions = [
+      // ARAS RENDAH (Pengetahuan & Kefahaman) - 6 soalan
+      {
+        level: "Rendah",
+        question: "Siapakah yang mencipta Sistem Pengelasan Perpuluhan Dewey?",
+        options: ["Charles Dewey", "Melvil Dewey", "John Dewey", "Thomas Dewey"],
+        correct: 1
+      },
+      {
+        level: "Rendah",
+        question: "Berapakah kelas utama dalam Sistem DDC?",
+        options: ["5 kelas", "8 kelas", "10 kelas", "12 kelas"],
+        correct: 2
+      },
+      {
+        level: "Rendah",
+        question: "Nombor kelas 000 mewakili bidang apa?",
+        options: ["Sains", "Komputer & Maklumat Am", "Sejarah", "Bahasa"],
+        correct: 1
+      },
+      {
+        level: "Rendah",
+        question: "Buku agama Islam dikelaskan di bawah nombor kelas yang manakah?",
+        options: ["100", "200", "300", "400"],
+        correct: 1
+      },
+      {
+        level: "Rendah",
+        question: "Apakah singkatan bagi Sistem Pengelasan Perpuluhan Dewey?",
+        options: ["SPD", "DDC", "DDS", "PDD"],
+        correct: 1
+      },
+      {
+        level: "Rendah",
+        question: "Tahun berapakah DDC mula diperkenalkan?",
+        options: ["1856", "1876", "1896", "1906"],
+        correct: 1
+      },
+
+      // ARAS SEDERHANA (Aplikasi) - 6 soalan
+      {
+        level: "Sederhana",
+        question: "Sebuah buku tentang 'Teknik Bermain Badminton' akan dikelaskan di kelas:",
+        options: ["600 - Teknologi", "700 - Seni & Rekreasi", "800 - Kesusasteraan", "900 - Sejarah"],
+        correct: 1
+      },
+      {
+        level: "Sederhana",
+        question: "Jika anda mencari buku tentang psikologi kanak-kanak, kelas manakah yang perlu dirujuk?",
+        options: ["000", "100", "300", "600"],
+        correct: 1
+      },
+      {
+        level: "Sederhana",
+        question: "Buku 'Resepi Masakan Melayu' akan berada di kelas:",
+        options: ["300 - Sains Sosial", "500 - Sains", "600 - Teknologi", "900 - Sejarah"],
+        correct: 2
+      },
+      {
+        level: "Sederhana",
+        question: "Novel 'Salina' karya A. Samad Said dikelaskan di bawah:",
+        options: ["400 - Bahasa", "700 - Seni", "800 - Kesusasteraan", "900 - Sejarah"],
+        correct: 2
+      },
+      {
+        level: "Sederhana",
+        question: "Ensiklopedia am akan ditemui di kelas:",
+        options: ["000", "100", "200", "300"],
+        correct: 0
+      },
+      {
+        level: "Sederhana",
+        question: "Buku tentang 'Ekonomi Malaysia' tergolong dalam kelas:",
+        options: ["100 - Falsafah", "300 - Sains Sosial", "500 - Sains", "900 - Sejarah"],
+        correct: 1
+      },
+
+      // ARAS TINGGI (Analisis & Sintesis) - 5 soalan
+      {
+        level: "Tinggi",
+        question: "Mengapakah nombor DDC menggunakan sistem perpuluhan?",
+        options: [
+          "Untuk memudahkan hafalan",
+          "Untuk membolehkan pengembangan tanpa had",
+          "Untuk menjimatkan ruang rak",
+          "Untuk mengikut abjad"
+        ],
+        correct: 1
+      },
+      {
+        level: "Tinggi",
+        question: "Buku 'Sejarah Seni Lukis di Eropah' memerlukan gabungan kelas:",
+        options: [
+          "700 sahaja",
+          "900 sahaja",
+          "700 dengan notasi geografi 940",
+          "Tiada dalam DDC"
+        ],
+        correct: 2
+      },
+      {
+        level: "Tinggi",
+        question: "Apakah perbezaan utama antara kelas 400 dan 800?",
+        options: [
+          "400 untuk buku lama, 800 untuk buku baru",
+          "400 tentang struktur bahasa, 800 tentang karya sastera",
+          "400 untuk dewasa, 800 untuk kanak-kanak",
+          "Tiada perbezaan"
+        ],
+        correct: 1
+      },
+      {
+        level: "Tinggi",
+        question: "Bagaimanakah buku 'Matematik dalam Seni Islam' patut dikelaskan?",
+        options: [
+          "500 - kerana matematik adalah sains tulen",
+          "700 - kerana berkaitan seni",
+          "Bergantung kepada fokus utama kandungan",
+          "200 - kerana berkaitan Islam"
+        ],
+        correct: 2
+      },
+      {
+        level: "Tinggi",
+        question: "Mengapakah DDC masih relevan walaupun sudah lebih 140 tahun?",
+        options: [
+          "Kerana tidak berubah sejak dicipta",
+          "Kerana fleksibel dan sentiasa dikemas kini",
+          "Kerana mudah dihafal",
+          "Kerana percuma"
+        ],
+        correct: 1
+      },
+
+      // ARAS KBAT (Penilaian & Mencipta) - 3 soalan
+      {
+        level: "KBAT",
+        question: "Sebuah perpustakaan baharu ingin menggunakan DDC. Apakah cabaran UTAMA yang mungkin dihadapi?",
+        options: [
+          "Kos pembelian buku",
+          "Buku interdisiplin yang merentasi pelbagai bidang",
+          "Saiz perpustakaan",
+          "Jumlah kakitangan"
+        ],
+        correct: 1
+      },
+      {
+        level: "KBAT",
+        question: "Jika anda diminta mereka bentuk sistem klasifikasi baharu untuk perpustakaan digital, elemen DDC manakah yang PALING penting dikekalkan?",
+        options: [
+          "Nombor sahaja",
+          "Struktur hierarki dan kebolehkembangan",
+          "Nama kelas",
+          "Warna label"
+        ],
+        correct: 1
+      },
+      {
+        level: "KBAT",
+        question: "Seorang pelajar mendapati buku yang sama di dua lokasi berbeza. Apakah penjelasan TERBAIK untuk situasi ini?",
+        options: [
+          "Kesilapan pustakawan",
+          "Buku tersebut mempunyai edisi berbeza",
+          "Perpustakaan menggunakan nombor panggilan berbeza untuk pelbagai perspektif",
+          "Sistem DDC tidak konsisten"
+        ],
+        correct: 2
+      }
+    ];
+
+    // Data handler for SDK
+    const dataHandler = {
+      onDataChanged(data) {
+        allResults = data;
+        if (currentView === 'dashboard') {
+          renderDashboard();
+        }
+      }
+    };
+
+    // Initialize SDKs
+    async function initApp() {
+      // Initialize Element SDK
+      if (window.elementSdk) {
+        window.elementSdk.init({
+          defaultConfig,
+          onConfigChange: async (newConfig) => {
+            config = { ...config, ...newConfig };
+            applyStyles();
+            updateEditableContent();
+          },
+          mapToCapabilities: (cfg) => ({
+            recolorables: [
+              {
+                get: () => cfg.background_color || defaultConfig.background_color,
+                set: (v) => window.elementSdk.setConfig({ background_color: v })
+              },
+              {
+                get: () => cfg.surface_color || defaultConfig.surface_color,
+                set: (v) => window.elementSdk.setConfig({ surface_color: v })
+              },
+              {
+                get: () => cfg.text_color || defaultConfig.text_color,
+                set: (v) => window.elementSdk.setConfig({ text_color: v })
+              },
+              {
+                get: () => cfg.primary_action || defaultConfig.primary_action,
+                set: (v) => window.elementSdk.setConfig({ primary_action: v })
+              },
+              {
+                get: () => cfg.secondary_action || defaultConfig.secondary_action,
+                set: (v) => window.elementSdk.setConfig({ secondary_action: v })
+              }
+            ],
+            borderables: [],
+            fontEditable: {
+              get: () => cfg.font_family || defaultConfig.font_family,
+              set: (v) => window.elementSdk.setConfig({ font_family: v })
+            },
+            fontSizeable: {
+              get: () => cfg.font_size || defaultConfig.font_size,
+              set: (v) => window.elementSdk.setConfig({ font_size: v })
+            }
+          }),
+          mapToEditPanelValues: (cfg) => new Map([
+            ["quiz_title", cfg.quiz_title || defaultConfig.quiz_title],
+            ["welcome_message", cfg.welcome_message || defaultConfig.welcome_message]
+          ])
+        });
+        config = { ...defaultConfig, ...window.elementSdk.config };
+      }
+
+      // Initialize Data SDK
+      if (window.dataSdk) {
+        const result = await window.dataSdk.init(dataHandler);
+        if (!result.isOk) {
+          console.error("Failed to initialize data SDK");
+        }
+      }
+
+      renderLogin();
+    }
+
+    function applyStyles() {
+      const bg = config.background_color || defaultConfig.background_color;
+      const surface = config.surface_color || defaultConfig.surface_color;
+      const text = config.text_color || defaultConfig.text_color;
+      const primary = config.primary_action || defaultConfig.primary_action;
+      const secondary = config.secondary_action || defaultConfig.secondary_action;
+      const font = config.font_family || defaultConfig.font_family;
+      const fontSize = config.font_size || defaultConfig.font_size;
+
+      document.body.style.background = `linear-gradient(135deg, ${bg}, ${adjustColor(bg, 20)}, ${bg})`;
+      document.body.style.color = text;
+      document.body.style.fontFamily = `${font}, sans-serif`;
+      document.body.style.fontSize = `${fontSize}px`;
+
+      // Update surface colors
+      document.querySelectorAll('.surface-bg').forEach(el => {
+        el.style.backgroundColor = surface;
+      });
+
+      // Update primary buttons
+      document.querySelectorAll('.btn-primary').forEach(el => {
+        el.style.backgroundColor = primary;
+      });
+
+      // Update secondary elements
+      document.querySelectorAll('.btn-secondary, .secondary-bg').forEach(el => {
+        el.style.backgroundColor = secondary;
+      });
+    }
+
+    function adjustColor(hex, amount) {
+      const num = parseInt(hex.replace('#', ''), 16);
+      const r = Math.min(255, Math.max(0, (num >> 16) + amount));
+      const g = Math.min(255, Math.max(0, ((num >> 8) & 0x00FF) + amount));
+      const b = Math.min(255, Math.max(0, (num & 0x0000FF) + amount));
+      return `#${(1 << 24 | r << 16 | g << 8 | b).toString(16).slice(1)}`;
+    }
+
+    function updateEditableContent() {
+      const titleEl = document.getElementById('quiz-title');
+      const welcomeEl = document.getElementById('welcome-message');
+      if (titleEl) titleEl.textContent = config.quiz_title || defaultConfig.quiz_title;
+      if (welcomeEl) welcomeEl.textContent = config.welcome_message || defaultConfig.welcome_message;
+    }
+
+    function renderLogin() {
+      currentView = 'login';
+      const app = document.getElementById('app');
+      const surface = config.surface_color || defaultConfig.surface_color;
+      const primary = config.primary_action || defaultConfig.primary_action;
+      const secondary = config.secondary_action || defaultConfig.secondary_action;
+      const font = config.font_family || defaultConfig.font_family;
+      const fontSize = config.font_size || defaultConfig.font_size;
+
+      app.innerHTML = `
+        <div class="min-h-full flex items-center justify-center p-4">
+          <div class="surface-bg rounded-2xl shadow-2xl p-8 max-w-md w-full quiz-card" style="background-color: ${surface}">
+            <div class="text-center mb-8">
+              <div class="w-20 h-20 mx-auto mb-4 rounded-full flex items-center justify-center" style="background-color: ${secondary}">
+                <svg class="w-10 h-10" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5zm-1 6h2v2h-2V8zm0 4h2v6h-2v-6z"/>
+                </svg>
+              </div>
+              <h1 id="quiz-title" class="text-2xl font-bold mb-2" style="font-family: ${font}, sans-serif; font-size: ${fontSize * 1.5}px">${config.quiz_title || defaultConfig.quiz_title}</h1>
+              <p id="welcome-message" class="opacity-80" style="font-size: ${fontSize}px">${config.welcome_message || defaultConfig.welcome_message}</p>
+            </div>
+            
+            <div class="space-y-4">
+              <div>
+                <label class="block text-sm font-semibold mb-2" style="font-size: ${fontSize * 0.875}px">Nama Murid</label>
+                <input 
+                  type="text" 
+                  id="student-name" 
+                  placeholder="Masukkan nama anda"
+                  class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 focus:border-white/50 focus:outline-none transition placeholder-white/50"
+                  style="font-size: ${fontSize}px"
+                >
+              </div>
+              
+              <button 
+                onclick="startQuiz()"
+                class="btn-primary w-full py-3 rounded-xl font-bold text-lg transition hover:opacity-90 hover:scale-[1.02]"
+                style="background-color: ${primary}; font-size: ${fontSize}px"
+              >
+                🚀 Mula Kuiz
+              </button>
+              
+              <button 
+                onclick="showDashboard()"
+                class="btn-secondary w-full py-3 rounded-xl font-semibold transition hover:opacity-90"
+                style="background-color: ${secondary}; font-size: ${fontSize * 0.875}px"
+              >
+                📊 Lihat Dashboard Markah
+              </button>
+            </div>
+
+            <div class="mt-6 p-4 rounded-xl bg-white/10">
+              <p class="text-sm font-semibold mb-2" style="font-size: ${fontSize * 0.875}px">📚 Maklumat Kuiz:</p>
+              <ul class="text-sm opacity-80 space-y-1" style="font-size: ${fontSize * 0.75}px">
+                <li>• 20 soalan objektif</li>
+                <li>• Aras: Rendah, Sederhana, Tinggi & KBAT</li>
+                <li>• Topik: Sistem Pengelasan Perpuluhan Dewey</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      `;
+      applyStyles();
+    }
+
+    function startQuiz() {
+      const nameInput = document.getElementById('student-name');
+      const name = nameInput.value.trim();
+      
+      if (!name) {
+        nameInput.style.borderColor = '#ef4444';
+        nameInput.placeholder = 'Sila masukkan nama anda!';
+        return;
+      }
+      
+      studentName = name;
+      currentQuestion = 0;
+      score = 0;
+      answers = [];
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      currentView = 'quiz';
+      const app = document.getElementById('app');
+      const q = questions[currentQuestion];
+      const progress = ((currentQuestion) / questions.length) * 100;
+      const surface = config.surface_color || defaultConfig.surface_color;
+      const primary = config.primary_action || defaultConfig.primary_action;
+      const secondary = config.secondary_action || defaultConfig.secondary_action;
+      const font = config.font_family || defaultConfig.font_family;
+      const fontSize = config.font_size || defaultConfig.font_size;
+
+      const levelColors = {
+        'Rendah': '#22c55e',
+        'Sederhana': '#eab308',
+        'Tinggi': '#f97316',
+        'KBAT': '#ef4444'
+      };
+
+      app.innerHTML = `
+        <div class="min-h-full flex flex-col p-4">
+          <div class="surface-bg rounded-2xl shadow-2xl p-6 max-w-2xl w-full mx-auto quiz-card" style="background-color: ${surface}">
+            <!-- Header -->
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full flex items-center justify-center text-lg" style="background-color: ${secondary}">
+                  👤
+                </div>
+                <span class="font-semibold" style="font-size: ${fontSize}px">${studentName}</span>
+              </div>
+              <div class="text-right">
+                <div class="text-2xl font-bold" style="font-size: ${fontSize * 1.5}px">${score}/${currentQuestion}</div>
+                <div class="text-xs opacity-70" style="font-size: ${fontSize * 0.7}px">Markah Semasa</div>
+              </div>
+            </div>
+
+            <!-- Progress -->
+            <div class="mb-6">
+              <div class="flex justify-between text-sm mb-1" style="font-size: ${fontSize * 0.75}px">
+                <span>Soalan ${currentQuestion + 1} / ${questions.length}</span>
+                <span>${Math.round(progress)}%</span>
+              </div>
+              <div class="h-2 bg-white/20 rounded-full overflow-hidden">
+                <div class="progress-bar h-full rounded-full" style="width: ${progress}%; background-color: ${primary}"></div>
+              </div>
+            </div>
+
+            <!-- Question -->
+            <div class="mb-6">
+              <div class="flex items-center gap-2 mb-3">
+                <span class="level-badge rounded-full font-bold text-white" style="background-color: ${levelColors[q.level]}">${q.level}</span>
+              </div>
+              <h2 class="text-xl font-bold leading-relaxed" style="font-size: ${fontSize * 1.25}px">${q.question}</h2>
+            </div>
+
+            <!-- Options -->
+            <div class="space-y-3" id="options-container">
+              ${q.options.map((opt, i) => `
+                <button 
+                  onclick="selectAnswer(${i})"
+                  class="btn-option w-full text-left px-5 py-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 hover:border-white/30 transition flex items-center gap-3"
+                  style="font-size: ${fontSize}px"
+                  data-index="${i}"
+                >
+                  <span class="w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm" style="background-color: ${secondary}">${String.fromCharCode(65 + i)}</span>
+                  <span>${opt}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+      applyStyles();
+    }
+
+    function selectAnswer(index) {
+      const q = questions[currentQuestion];
+      const isCorrect = index === q.correct;
+      const buttons = document.querySelectorAll('#options-container button');
+      const primary = config.primary_action || defaultConfig.primary_action;
+      
+      buttons.forEach((btn, i) => {
+        btn.disabled = true;
+        btn.style.pointerEvents = 'none';
+        
+        if (i === q.correct) {
+          btn.style.backgroundColor = primary;
+          btn.style.borderColor = primary;
+          btn.classList.add('correct');
+        } else if (i === index && !isCorrect) {
+          btn.style.backgroundColor = '#ef4444';
+          btn.style.borderColor = '#ef4444';
+        } else {
+          btn.style.opacity = '0.5';
+        }
+      });
+
+      if (isCorrect) score++;
+      answers.push({ question: currentQuestion, selected: index, correct: q.correct, isCorrect });
+
+      setTimeout(() => {
+        currentQuestion++;
+        if (currentQuestion < questions.length) {
+          renderQuestion();
+        } else {
+          showResult();
+        }
+      }, 1000);
+    }
+
+    async function showResult() {
+      currentView = 'result';
+      const app = document.getElementById('app');
+      const percentage = Math.round((score / questions.length) * 100);
+      const surface = config.surface_color || defaultConfig.surface_color;
+      const primary = config.primary_action || defaultConfig.primary_action;
+      const secondary = config.secondary_action || defaultConfig.secondary_action;
+      const font = config.font_family || defaultConfig.font_family;
+      const fontSize = config.font_size || defaultConfig.font_size;
+
+      let grade, emoji, message;
+      if (percentage >= 90) {
+        grade = 'A'; emoji = '🏆'; message = 'Cemerlang! Anda menguasai DDC dengan baik!';
+      } else if (percentage >= 80) {
+        grade = 'B'; emoji = '🌟'; message = 'Sangat Baik! Teruskan usaha anda!';
+      } else if (percentage >= 70) {
+        grade = 'C'; emoji = '👍'; message = 'Baik! Masih ada ruang untuk penambahbaikan.';
+      } else if (percentage >= 60) {
+        grade = 'D'; emoji = '📚'; message = 'Lulus! Cuba ulangkaji lagi topik ini.';
+      } else {
+        grade = 'E'; emoji = '💪'; message = 'Perlu lebih usaha. Jangan putus asa!';
+      }
+
+      // Level breakdown
+      const levelStats = {
+        'Rendah': { total: 0, correct: 0 },
+        'Sederhana': { total: 0, correct: 0 },
+        'Tinggi': { total: 0, correct: 0 },
+        'KBAT': { total: 0, correct: 0 }
+      };
+
+      answers.forEach((ans, i) => {
+        const level = questions[i].level;
+        levelStats[level].total++;
+        if (ans.isCorrect) levelStats[level].correct++;
+      });
+
+      app.innerHTML = `
+        <div class="min-h-full flex items-center justify-center p-4">
+          <div class="surface-bg rounded-2xl shadow-2xl p-8 max-w-lg w-full score-card" style="background-color: ${surface}">
+            <div class="text-center mb-6">
+              <div class="text-6xl mb-4">${emoji}</div>
+              <h2 class="text-2xl font-bold mb-2" style="font-size: ${fontSize * 1.5}px">Tahniah, ${studentName}!</h2>
+              <p class="opacity-80" style="font-size: ${fontSize}px">${message}</p>
+            </div>
+
+            <div class="secondary-bg rounded-xl p-6 mb-6" style="background-color: ${secondary}">
+              <div class="text-center">
+                <div class="text-5xl font-bold mb-1" style="font-size: ${fontSize * 3}px">${score}/${questions.length}</div>
+                <div class="text-lg opacity-90" style="font-size: ${fontSize}px">${percentage}% • Gred ${grade}</div>
+              </div>
+            </div>
+
+            <div class="space-y-2 mb-6">
+              <h3 class="font-semibold mb-3" style="font-size: ${fontSize}px">📊 Prestasi Mengikut Aras:</h3>
+              ${Object.entries(levelStats).map(([level, stats]) => {
+                const pct = stats.total > 0 ? Math.round((stats.correct / stats.total) * 100) : 0;
+                const colors = { 'Rendah': '#22c55e', 'Sederhana': '#eab308', 'Tinggi': '#f97316', 'KBAT': '#ef4444' };
+                return `
+                  <div class="flex items-center gap-3">
+                    <span class="w-20 text-sm" style="font-size: ${fontSize * 0.75}px">${level}</span>
+                    <div class="flex-1 h-3 bg-white/20 rounded-full overflow-hidden">
+                      <div class="h-full rounded-full transition-all duration-500" style="width: ${pct}%; background-color: ${colors[level]}"></div>
+                    </div>
+                    <span class="text-sm w-16 text-right" style="font-size: ${fontSize * 0.75}px">${stats.correct}/${stats.total}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="flex gap-3">
+              <button 
+                onclick="saveAndRetry()"
+                class="btn-primary flex-1 py-3 rounded-xl font-bold transition hover:opacity-90"
+                style="background-color: ${primary}; font-size: ${fontSize * 0.875}px"
+              >
+                💾 Simpan & Cuba Lagi
+              </button>
+              <button 
+                onclick="saveAndDashboard()"
+                class="btn-secondary flex-1 py-3 rounded-xl font-semibold transition hover:opacity-90"
+                style="background-color: ${secondary}; font-size: ${fontSize * 0.875}px"
+              >
+                📊 Dashboard
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      applyStyles();
+
+      // Save result
+      await saveResult();
+    }
+
+    async function saveResult() {
+      if (window.dataSdk && allResults.length < 999) {
+        const result = await window.dataSdk.create({
+          nama: studentName,
+          markah: score,
+          jumlah_soalan: questions.length,
+          peratus: Math.round((score / questions.length) * 100),
+          tarikh: new Date().toISOString()
+        });
+        if (!result.isOk) {
+          console.error("Failed to save result");
+        }
+      }
+    }
+
+    function saveAndRetry() {
+      currentQuestion = 0;
+      score = 0;
+      answers = [];
+      renderQuestion();
+    }
+
+    function saveAndDashboard() {
+      showDashboard();
+    }
+
+    function showDashboard() {
+      currentView = 'dashboard';
+      renderDashboard();
+    }
+
+    function renderDashboard() {
+      const app = document.getElementById('app');
+      const surface = config.surface_color || defaultConfig.surface_color;
+      const primary = config.primary_action || defaultConfig.primary_action;
+      const secondary = config.secondary_action || defaultConfig.secondary_action;
+      const font = config.font_family || defaultConfig.font_family;
+      const fontSize = config.font_size || defaultConfig.font_size;
+
+      // Sort by date (newest first)
+      const sortedResults = [...allResults].sort((a, b) => 
+        new Date(b.tarikh) - new Date(a.tarikh)
+      );
+
+      // Calculate statistics
+      const totalAttempts = sortedResults.length;
+      const avgScore = totalAttempts > 0 
+        ? Math.round(sortedResults.reduce((sum, r) => sum + r.peratus, 0) / totalAttempts)
+        : 0;
+      const highestScore = totalAttempts > 0 
+        ? Math.max(...sortedResults.map(r => r.peratus))
+        : 0;
+
+      app.innerHTML = `
+        <div class="min-h-full p-4">
+          <div class="max-w-4xl mx-auto">
+            <!-- Header -->
+            <div class="flex items-center justify-between mb-6">
+              <div>
+                <h1 class="text-2xl font-bold" style="font-size: ${fontSize * 1.5}px">📊 Dashboard Markah</h1>
+                <p class="opacity-70" style="font-size: ${fontSize * 0.875}px">Paparan keputusan semua murid</p>
+              </div>
+              <button 
+                onclick="renderLogin()"
+                class="btn-secondary px-4 py-2 rounded-xl font-semibold transition hover:opacity-90"
+                style="background-color: ${secondary}; font-size: ${fontSize * 0.875}px"
+              >
+                ← Kembali
+              </button>
+            </div>
+
+            <!-- Stats Cards -->
+            <div class="grid grid-cols-3 gap-4 mb-6">
+              <div class="surface-bg rounded-xl p-4 text-center" style="background-color: ${surface}">
+                <div class="text-3xl font-bold" style="font-size: ${fontSize * 2}px">${totalAttempts}</div>
+                <div class="text-sm opacity-70" style="font-size: ${fontSize * 0.75}px">Jumlah Percubaan</div>
+              </div>
+              <div class="surface-bg rounded-xl p-4 text-center" style="background-color: ${surface}">
+                <div class="text-3xl font-bold" style="font-size: ${fontSize * 2}px; color: ${primary}">${avgScore}%</div>
+                <div class="text-sm opacity-70" style="font-size: ${fontSize * 0.75}px">Purata Markah</div>
+              </div>
+              <div class="surface-bg rounded-xl p-4 text-center" style="background-color: ${surface}">
+                <div class="text-3xl font-bold" style="font-size: ${fontSize * 2}px; color: ${primary}">${highestScore}%</div>
+                <div class="text-sm opacity-70" style="font-size: ${fontSize * 0.75}px">Markah Tertinggi</div>
+              </div>
+            </div>
+
+            <!-- Results Table -->
+            <div class="surface-bg rounded-xl overflow-hidden" style="background-color: ${surface}">
+              <div class="p-4 border-b border-white/10">
+                <h2 class="font-bold" style="font-size: ${fontSize}px">📋 Senarai Keputusan</h2>
+              </div>
+              
+              ${sortedResults.length === 0 ? `
+                <div class="p-8 text-center opacity-70">
+                  <div class="text-4xl mb-2">📭</div>
+                  <p style="font-size: ${fontSize}px">Tiada rekod lagi. Mulakan kuiz untuk melihat keputusan!</p>
+                </div>
+              ` : `
+                <div class="overflow-x-auto">
+                  <table class="w-full">
+                    <thead class="secondary-bg" style="background-color: ${secondary}">
+                      <tr>
+                        <th class="text-left px-4 py-3 font-semibold" style="font-size: ${fontSize * 0.875}px">#</th>
+                        <th class="text-left px-4 py-3 font-semibold" style="font-size: ${fontSize * 0.875}px">Nama</th>
+                        <th class="text-center px-4 py-3 font-semibold" style="font-size: ${fontSize * 0.875}px">Markah</th>
+                        <th class="text-center px-4 py-3 font-semibold" style="font-size: ${fontSize * 0.875}px">Peratus</th>
+                        <th class="text-center px-4 py-3 font-semibold" style="font-size: ${fontSize * 0.875}px">Gred</th>
+                        <th class="text-right px-4 py-3 font-semibold" style="font-size: ${fontSize * 0.875}px">Tarikh</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${sortedResults.map((r, i) => {
+                        let grade;
+                        if (r.peratus >= 90) grade = 'A';
+                        else if (r.peratus >= 80) grade = 'B';
+                        else if (r.peratus >= 70) grade = 'C';
+                        else if (r.peratus >= 60) grade = 'D';
+                        else grade = 'E';
+
+                        const gradeColors = { A: '#22c55e', B: '#84cc16', C: '#eab308', D: '#f97316', E: '#ef4444' };
+                        const date = new Date(r.tarikh);
+                        const formattedDate = date.toLocaleDateString('ms-MY', { 
+                          day: '2-digit', month: 'short', year: 'numeric',
+                          hour: '2-digit', minute: '2-digit'
+                        });
+
+                        return `
+                          <tr class="border-t border-white/5 hover:bg-white/5 transition">
+                            <td class="px-4 py-3 opacity-70" style="font-size: ${fontSize * 0.875}px">${i + 1}</td>
+                            <td class="px-4 py-3 font-semibold" style="font-size: ${fontSize * 0.875}px">
+                              <div class="flex items-center gap-2">
+                                <span class="w-8 h-8 rounded-full flex items-center justify-center text-sm" style="background-color: ${secondary}">${r.nama.charAt(0).toUpperCase()}</span>
+                                ${r.nama}
+                              </div>
+                            </td>
+                            <td class="px-4 py-3 text-center font-bold" style="font-size: ${fontSize * 0.875}px">${r.markah}/${r.jumlah_soalan}</td>
+                            <td class="px-4 py-3 text-center" style="font-size: ${fontSize * 0.875}px">
+                              <div class="inline-flex items-center gap-2">
+                                <div class="w-16 h-2 bg-white/20 rounded-full overflow-hidden">
+                                  <div class="h-full rounded-full" style="width: ${r.peratus}%; background-color: ${gradeColors[grade]}"></div>
+                                </div>
+                                <span class="font-bold">${r.peratus}%</span>
+                              </div>
+                            </td>
+                            <td class="px-4 py-3 text-center">
+                              <span class="px-3 py-1 rounded-full font-bold text-sm" style="background-color: ${gradeColors[grade]}20; color: ${gradeColors[grade]}">${grade}</span>
+                            </td>
+                            <td class="px-4 py-3 text-right opacity-70" style="font-size: ${fontSize * 0.75}px">${formattedDate}</td>
+                          </tr>
+                        `;
+                      }).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              `}
+            </div>
+
+            ${sortedResults.length >= 999 ? `
+              <div class="mt-4 p-4 bg-yellow-500/20 rounded-xl text-center">
+                <p class="font-semibold" style="font-size: ${fontSize * 0.875}px">⚠️ Had maksimum 999 rekod telah dicapai!</p>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+      applyStyles();
+    }
+
+    // Initialize app when ready
+    initApp();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9cb026aba39a473c',t:'MTc3MDYwNjM4OS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
